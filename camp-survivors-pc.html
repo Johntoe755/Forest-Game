@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ember Camp</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; user-select:none; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#0a1410; }
+  #wrap { position:fixed; inset:0; cursor:default; font-family:'Trebuchet MS','Segoe UI',sans-serif; }
+  canvas { display:block; width:100%; height:100%; }
+
+  /* ---------- in-run HUD ---------- */
+  #hud { position:fixed; inset:0; pointer-events:none; }
+  .hud-el { pointer-events:auto; }
+
+  #topBar { position:absolute; top:16px; left:50%; transform:translateX(-50%); width:420px; max-width:90vw; }
+  #waveBox {
+    background:linear-gradient(#8a2e1f,#5c1a10); border:2px solid #2b0d07; border-radius:10px;
+    padding:9px 14px; text-align:center; color:#ffe9d6; font-weight:700; font-size:16px; letter-spacing:.5px;
+    box-shadow:0 3px 0 #2b0d07, inset 0 1px 0 rgba(255,255,255,.15);
+  }
+  #waveProgress { height:4px; background:rgba(0,0,0,.35); border-radius:3px; margin-top:6px; overflow:hidden; }
+  #waveProgressFill { height:100%; width:0%; background:#ffb84d; transition:width .3s; }
+
+  #homeBtn {
+    position:absolute; top:16px; left:16px; width:40px; height:40px; border-radius:50%;
+    background:rgba(15,25,20,.75); border:1.5px solid rgba(255,255,255,.25); display:flex; align-items:center; justify-content:center;
+    font-size:18px; cursor:pointer; color:#fff; z-index:2;
+  }
+  #homeBtn:active { transform:scale(0.92); }
+
+  #resBar { position:absolute; top:16px; left:66px; display:flex; gap:8px; }
+  .resPill {
+    background:rgba(15,25,20,.75); border:1.5px solid rgba(255,255,255,.15); border-radius:20px;
+    padding:5px 12px 5px 6px; display:flex; align-items:center; gap:6px; color:#fff; font-size:14px; font-weight:600;
+  }
+  .resIcon { width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; }
+  .icon-wood { background:#8a5a34; }
+  .icon-gold { background:#c9971f; }
+
+  #hpBarWrap { position:absolute; top:16px; right:16px; width:150px; }
+  #hpBar { height:16px; background:rgba(0,0,0,.4); border:1.5px solid rgba(255,255,255,.2); border-radius:8px; overflow:hidden; }
+  #hpFill { height:100%; width:100%; background:linear-gradient(#5fd15f,#2f9e2f); transition:width .2s; }
+  #hpLabel { color:#fff; font-size:11px; text-align:right; margin-top:2px; text-shadow:0 1px 2px #000; }
+
+  #controlsHint {
+    position:absolute; bottom:18px; left:18px; color:#9db8a6; font-size:12px; line-height:1.6;
+    background:rgba(15,25,20,.55); border-radius:10px; padding:8px 12px;
+  }
+  #controlsHint b { color:#ffd9a0; }
+
+  #toast {
+    position:absolute; top:38%; left:50%; transform:translate(-50%,-50%); color:#ffd9a0; font-weight:800;
+    font-size:26px; text-shadow:0 2px 6px rgba(0,0,0,.6); opacity:0; pointer-events:none; letter-spacing:1px; text-align:center;
+  }
+
+  /* ---------- home hub ---------- */
+  #homeScreen {
+    position:fixed; inset:0; z-index:30; display:flex; flex-direction:column; align-items:center;
+    background:radial-gradient(circle at 50% 28%, #1f4028 0%, #0d1c12 60%, #081109 100%);
+    color:#fff; padding:16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  #homeTop { width:100%; max-width:480px; display:flex; gap:10px; align-items:center; }
+  .gearBtn {
+    width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,.08); border:2px solid rgba(255,255,255,.18);
+    display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; cursor:pointer;
+  }
+  .currencyPill {
+    flex:1; background:rgba(0,0,0,.35); border:2px solid rgba(255,255,255,.15); border-radius:22px;
+    display:flex; align-items:center; gap:8px; padding:6px 10px; font-weight:800; font-size:16px;
+  }
+  .currencyPill .coin { width:26px; height:26px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffe28a, #c9971f); display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .currencyPill .gem { width:26px; height:26px; border-radius:6px; background:radial-gradient(circle at 35% 30%, #ff9de3, #c9349a); display:flex; align-items:center; justify-content:center; font-size:13px; }
+
+  #homeStage {
+    flex:1; width:100%; max-width:480px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+    position:relative; min-height:0;
+  }
+  #homeCanvasWrap { flex:1; width:100%; position:relative; }
+  #homeCanvas { position:absolute; inset:0; width:100%; height:100%; }
+
+  #treasureRow { display:flex; gap:10px; margin-bottom:10px; }
+  .treasureIcon {
+    width:56px; height:56px; border-radius:12px; background:linear-gradient(#6fbf4a,#3f8a2c); border:2px solid #2c5c1e;
+    display:flex; align-items:center; justify-content:center; font-size:26px; box-shadow:0 3px 0 #234815;
+  }
+
+  #stageSelectRow { display:flex; align-items:center; gap:18px; margin-bottom:14px; }
+  .stageArrow {
+    width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,.1); border:2px solid rgba(255,255,255,.2);
+    display:flex; align-items:center; justify-content:center; font-size:18px; cursor:pointer; color:#fff;
+  }
+  .stageArrow.disabled { opacity:.25; cursor:default; }
+  #stageLabel { font-size:22px; font-weight:800; color:#fff; text-shadow:0 2px 4px rgba(0,0,0,.4); min-width:110px; text-align:center; }
+
+  #battleBtn {
+    width:100%; max-width:480px; background:linear-gradient(#f27d6a,#c6402c); border:none; border-radius:16px;
+    color:#fff; font-weight:900; font-size:22px; padding:16px; box-shadow:0 5px 0 #7a2016, inset 0 1px 0 rgba(255,255,255,.3);
+    letter-spacing:.5px; cursor:pointer; margin-bottom:14px;
+  }
+  #battleBtn:active { transform:translateY(3px); box-shadow:0 2px 0 #7a2016; }
+
+  #bottomNav {
+    width:100%; max-width:480px; display:flex; justify-content:space-between; background:#0d1712; border-radius:14px;
+    padding:8px 4px; border:1px solid rgba(255,255,255,.08);
+  }
+  .navItem {
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 2px; border-radius:10px; cursor:pointer;
+  }
+  .navItem .navIcon { font-size:20px; }
+  .navItem .navLabel { font-size:10px; font-weight:700; color:#c9a876; }
+  .navItem.active { background:#3a2318; }
+  .navItem.active .navLabel { color:#ffd9a0; }
+
+  #resultBanner {
+    position:absolute; top:70px; left:50%; transform:translateX(-50%); text-align:center; z-index:5;
+    background:rgba(0,0,0,.4); border-radius:14px; padding:10px 22px; opacity:0; transition:opacity .4s;
+  }
+  #resultBanner.show { opacity:1; }
+  #resultBanner h2 { font-size:22px; color:#ffd9a0; margin-bottom:2px; }
+  #resultBanner p { font-size:13px; color:#bcd6c4; }
+
+  .hidden { display:none !important; }
+
+  /* ---------- level-up card overlay ---------- */
+  #cardOverlay {
+    position:fixed; inset:0; z-index:50; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(5,10,8,.80); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+  }
+  #cardOverlay.hidden { display:none !important; }
+  #cardOverlayTitle { color:#ffd9a0; font-size:26px; font-weight:900; letter-spacing:1px; margin-bottom:4px; text-shadow:0 2px 6px rgba(0,0,0,.6); }
+  #cardOverlaySub { color:#bcd6c4; font-size:13px; margin-bottom:22px; }
+  #cardRow { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; padding:0 16px; max-width:960px; }
+  .upgradeCard {
+    width:190px; min-height:220px; border-radius:16px; padding:14px 14px 16px; cursor:pointer;
+    background:linear-gradient(#1b2b20,#0f1912); border:3px solid #888; position:relative;
+    display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px;
+    transition:transform .15s, box-shadow .15s; box-shadow:0 4px 0 rgba(0,0,0,.4);
+  }
+  .upgradeCard:hover { transform:translateY(-6px) scale(1.03); }
+  .upgradeCard .cardIcon { font-size:38px; margin-top:4px; }
+  .upgradeCard .cardName { font-size:15px; font-weight:800; color:#fff; }
+  .upgradeCard .cardRarity { font-size:10px; font-weight:800; letter-spacing:1.5px; text-transform:uppercase; padding:2px 10px; border-radius:10px; }
+  .upgradeCard .cardDesc { font-size:12px; color:#c9d8cc; line-height:1.4; }
+
+  .rarity-common { border-color:#9aa0a6; }
+  .rarity-common .cardRarity { background:rgba(154,160,166,.25); color:#d3d7db; }
+  .rarity-uncommon { border-color:#4fd15f; box-shadow:0 4px 0 rgba(0,0,0,.4), 0 0 14px rgba(79,209,95,.25); }
+  .rarity-uncommon .cardRarity { background:rgba(79,209,95,.2); color:#7fe98d; }
+  .rarity-rare { border-color:#4a90f2; box-shadow:0 4px 0 rgba(0,0,0,.4), 0 0 14px rgba(74,144,242,.3); }
+  .rarity-rare .cardRarity { background:rgba(74,144,242,.2); color:#8ab6f7; }
+  .rarity-epic { border-color:#b04ef2; box-shadow:0 4px 0 rgba(0,0,0,.4), 0 0 16px rgba(176,78,242,.35); }
+  .rarity-epic .cardRarity { background:rgba(176,78,242,.22); color:#d59bfa; }
+  .rarity-legendary { border-color:#ffcf40; box-shadow:0 4px 0 rgba(0,0,0,.4), 0 0 22px rgba(255,207,64,.5); background:linear-gradient(#2b230f,#1a1509); }
+  .rarity-legendary .cardRarity { background:rgba(255,207,64,.25); color:#ffe28a; }
+  .rarity-legendary .cardName { color:#ffe9b0; }
+
+  /* ---------- upgrade shop screen ---------- */
+  #upgradeScreen {
+    position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center;
+    background:radial-gradient(circle at 50% 0%, #2a4a34 0%, #0d1c12 55%, #081109 100%);
+    color:#fff; padding:16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); overflow-y:auto;
+  }
+  #upgradeScreen.hidden { display:none !important; }
+  #upgTop { width:100%; max-width:520px; display:flex; gap:10px; align-items:center; flex-shrink:0; }
+  #upgBackBtn {
+    width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,.08); border:2px solid rgba(255,255,255,.18);
+    display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; cursor:pointer; color:#fff;
+  }
+  #upgBackBtn:active { transform:scale(0.92); }
+
+  #ageBanner {
+    width:100%; max-width:520px; background:#0c1410; border:1px solid rgba(255,255,255,.12); border-radius:14px;
+    padding:14px 18px; display:flex; align-items:center; justify-content:space-between; margin:14px 0 16px; flex-shrink:0;
+  }
+  #ageBanner .ageTitle { font-size:20px; font-weight:900; color:#e8a23a; letter-spacing:.5px; }
+  #ageBanner .ageArrow { font-size:20px; color:#8a9a8f; }
+
+  #upgGrid {
+    width:100%; max-width:520px; display:grid; grid-template-columns:1fr 1fr; gap:12px; padding-bottom:24px;
+  }
+  .upgCard {
+    background:#fbe3b8; border:3px solid #7a4a22; border-radius:14px; overflow:hidden; display:flex; flex-direction:column;
+    box-shadow:0 4px 0 rgba(0,0,0,.35);
+  }
+  .upgCardHead {
+    background:linear-gradient(#f0aa3a,#c9821f); color:#fff; font-weight:900; font-size:15px; text-align:center;
+    padding:8px 6px; border-bottom:3px solid #7a4a22; text-shadow:0 1px 2px rgba(0,0,0,.25);
+  }
+  .upgCard.locked .upgCardHead { background:linear-gradient(#8a4a3a,#5c281f); }
+  .upgCardBody { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:14px 8px; }
+  .upgCardBody .upgLabel { font-weight:900; color:#7a4a22; font-size:14px; }
+  .upgCardBody .upgIcon { font-size:34px; line-height:1; }
+  .upgCardBody .upgValue { font-weight:900; color:#3a6a2a; font-size:17px; }
+  .upgCardBody .upgValue .base { color:#3a2a1a; }
+  .upgCardBody .upgUnlockLabel { font-weight:900; color:#2f9e4f; font-size:16px; }
+  .upgCardFoot {
+    background:linear-gradient(#f0aa3a,#c9821f); border-top:3px solid #7a4a22; padding:8px 6px; text-align:center;
+    font-weight:900; font-size:16px; color:#c02a1a; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;
+  }
+  .upgCard.locked .upgCardFoot { background:linear-gradient(#8a4a3a,#5c281f); color:#ffd9a0; cursor:default; }
+  .upgCardFoot .upgCoin { width:20px; height:20px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffe28a, #c9971f); display:flex; align-items:center; justify-content:center; font-size:11px; flex-shrink:0; }
+  .upgCard:not(.locked):active .upgCardFoot { transform:translateY(1px); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="topBar" class="hud-el">
+      <div id="waveBox">
+        <div id="waveText">Wave 1 / 7</div>
+        <div id="waveProgress"><div id="waveProgressFill"></div></div>
+      </div>
+    </div>
+    <div id="homeBtn" class="hud-el" title="Main Menu">🏠</div>
+    <div id="resBar" class="hud-el">
+      <div class="resPill"><div class="resIcon icon-wood">🪵</div><span id="woodCount">0</span></div>
+      <div class="resPill"><div class="resIcon icon-gold">🪙</div><span id="hudGoldCount">0</span></div>
+    </div>
+    <div id="hpBarWrap" class="hud-el">
+      <div id="hpBar"><div id="hpFill"></div></div>
+      <div id="hpLabel">HP 100/100</div>
+    </div>
+    <div id="controlsHint" class="hud-el"><b>WASD</b> / Arrow Keys to move &nbsp;·&nbsp; Swing your orbiting sword into a tree to chop it &nbsp;·&nbsp; Carry wood to camp stations to upgrade &nbsp;·&nbsp; Find outpost camps in the wild for bonus upgrades &nbsp;·&nbsp; Watch out for Gold Brutes!</div>
+    <div id="toast"></div>
+  </div>
+
+  <div id="cardOverlay" class="hidden">
+    <div id="cardOverlayTitle">⚔ WEAPON UPGRADE!</div>
+    <div id="cardOverlaySub">Choose one upgrade</div>
+    <div id="cardRow"></div>
+  </div>
+
+  <div id="homeScreen">
+    <div id="homeTop">
+      <div class="gearBtn" id="gearBtn">⚙️</div>
+      <div class="currencyPill"><div class="coin">🪙</div><span id="goldCount">0</span></div>
+      <div class="currencyPill"><div class="gem">💎</div><span id="gemCount">0</span></div>
+    </div>
+
+    <div id="resultBanner">
+      <h2 id="resultTitle"></h2>
+      <p id="resultSub"></p>
+    </div>
+
+    <div id="homeStage">
+      <div id="homeCanvasWrap"><canvas id="homeCanvas"></canvas></div>
+
+      <div id="treasureRow">
+        <div class="treasureIcon">🪨</div>
+        <div class="treasureIcon">🍯</div>
+      </div>
+
+      <div id="stageSelectRow">
+        <div class="stageArrow" id="stagePrev">‹</div>
+        <div id="stageLabel">Stage 1</div>
+        <div class="stageArrow" id="stageNext">›</div>
+      </div>
+
+      <button id="battleBtn">Battle</button>
+
+      <div id="bottomNav">
+        <div class="navItem" data-nav="treasure"><div class="navIcon">💎</div><div class="navLabel">Treasure</div></div>
+        <div class="navItem" data-nav="equipment"><div class="navIcon">🛡️</div><div class="navLabel">Equipment</div></div>
+        <div class="navItem active" data-nav="battle"><div class="navIcon">⚔️</div><div class="navLabel">Battle</div></div>
+        <div class="navItem" data-nav="upgrade"><div class="navIcon">⬆️</div><div class="navLabel">Upgrade</div></div>
+        <div class="navItem" data-nav="dungeon"><div class="navIcon">🗺️</div><div class="navLabel">Dungeon</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="upgradeScreen" class="hidden">
+    <div id="upgTop">
+      <div id="upgBackBtn">‹</div>
+      <div class="currencyPill"><div class="coin">🪙</div><span id="upgGoldCount">0</span></div>
+      <div class="currencyPill"><div class="gem">💎</div><span id="upgGemCount">0</span></div>
+    </div>
+    <div id="ageBanner">
+      <div class="ageTitle">Savage Age</div>
+      <div class="ageArrow">›</div>
+    </div>
+    <div id="upgGrid"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let W, H, DPR;
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio||1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W*DPR; canvas.height = H*DPR;
+    canvas.style.width = W+'px'; canvas.style.height = H+'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    resizeHomeCanvas();
+  }
+  window.addEventListener('resize', resize);
+
+  // ---------- Meta / persistent-this-session state ----------
+  let gold = 0;
+  let gems = 0;
+  let highestStage = 1;
+  let selectedStage = 1;
+
+  // permanent camp upgrades bought with gold (persist across runs)
+  let metaMeleeLevel = 1;      // base melee damage level
+  let metaHpLevel = 1;         // base max HP level
+  let metaRangedUnlocked = false; // unlocks auto-fire ranged attack
+  let metaPetUnlocked = false;    // unlocks a helper pet (extra orbit blade)
+  let metaCampfireHealLevel = 0;  // passive regen level from the campfire
+
+  function metaMeleeDmg(lvl){ return 8 + (lvl-1)*3; }
+  function metaMeleeCost(lvl){ return Math.floor(15 + (lvl-1)*12); }
+  function metaHpVal(lvl){ return 100 + (lvl-1)*32; }
+  function metaHpCost(lvl){ return Math.floor(10 + (lvl-1)*9); }
+  const META_RANGED_COST = 200;
+  const META_PET_COST = 400;
+  function metaCampfireCost(lvl){ return Math.floor(20 * Math.pow(1.6, lvl)); }
+
+  // ---------- Save / load (browser localStorage) ----------
+  // Only works when this file is opened directly in a real browser (double-click it,
+  // or host it), not inside Claude's in-chat preview — that sandbox blocks storage.
+  const SAVE_KEY = 'emberCampSave_v1';
+  function saveGame(){
+    try{
+      const data = {
+        gold, gems, highestStage,
+        metaMeleeLevel, metaHpLevel, metaRangedUnlocked, metaPetUnlocked, metaCampfireHealLevel
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    }catch(err){ /* storage unavailable (e.g. in-chat preview) — silently skip */ }
+  }
+  function loadGame(){
+    try{
+      const raw = localStorage.getItem(SAVE_KEY);
+      if(!raw) return;
+      const data = JSON.parse(raw);
+      if(typeof data.gold==='number') gold = data.gold;
+      if(typeof data.gems==='number') gems = data.gems;
+      if(typeof data.highestStage==='number') highestStage = data.highestStage;
+      if(typeof data.metaMeleeLevel==='number') metaMeleeLevel = data.metaMeleeLevel;
+      if(typeof data.metaHpLevel==='number') metaHpLevel = data.metaHpLevel;
+      if(typeof data.metaRangedUnlocked==='boolean') metaRangedUnlocked = data.metaRangedUnlocked;
+      if(typeof data.metaPetUnlocked==='boolean') metaPetUnlocked = data.metaPetUnlocked;
+      if(typeof data.metaCampfireHealLevel==='number') metaCampfireHealLevel = data.metaCampfireHealLevel;
+    }catch(err){ /* corrupt or unavailable save — start fresh */ }
+  }
+
+  // ---------- Game state ----------
+  const camp = { x:0, y:0, r:46 };
+  const player = { x:0, y:0, r:16, speed:220, hp:100, maxHp:100, invuln:0 };
+  let carriedWood = 0;
+  let weaponLevel = 1;
+  let weaponDamage = 8;
+  let weaponRadius = 70;
+  let weaponSpeed = 2.4;
+  let weaponAngle = 0;
+  let orbitDist = 34;      // distance of orbiting swords from player
+  let orbitCount = 1;      // number of orbiting swords
+  let critChance = 0;
+  let critMult = 2;        // damage multiplier applied on a crit
+  let lifesteal = 0;
+  let thornsDmg = 0;
+  let regenPerSec = 0;
+  let armorFlat = 0;
+  let goldGainMult = 1;    // multiplier on gold earned from kills
+  let incomingDmgMult = 1; // multiplier on damage taken (risk/reward cards raise this)
+  let chopMult = 1;
+  let depositMult = 1;
+  let chopRangeMult = 1;      // widens the sword's tree-chopping hit radius
+  let treeRespawnMult = 1;    // <1 makes felled trees grow back faster
+  let critChopChance = 0;     // per-second chance to instantly fell a tree being chopped
+  let bonusWoodPerTree = 0;   // flat wood bonus when a tree falls
+  let bonusGoldPerTree = 0;   // flat gold bonus when a tree falls
+  let fireballLevel = 0;
+  let fireballTimer = 0;
+  let meteorCore = false;  // fireball explodes hitting every enemy in its radius
+  let fireballs = [];
+  let awaitingCardChoice = false;
+  let campfireLevel = 0;
+  let campfireBuilt = false;
+  let wave = 1;
+  const MAX_WAVE = 7;
+  let waveEnemiesTotal = 0;
+  let waveEnemiesSpawned = 0;
+  let waveEnemiesKilled = 0;
+  let spawnTimer = 0;
+  let spawnInterval = 1.2;
+  let waveActive = false;
+  let waveBreakTimer = 3;
+  let kills = 0;
+  let running = false;
+  let gameOver = false;
+  let particles = [];
+  let floatTexts = [];
+  let trees = [];
+  let enemies = [];
+  let outposts = [];
+  let stageMult = 1;
+  const OUTPOST_COUNT = 5;
+  const OUTPOST_WOOD_THRESHOLD = 55;
+
+  const UPGRADE_BASE_COST = 15;
+  const CAMPFIRE_BASE_COST = 20;
+  const DEPOSIT_RATE = 8;
+
+  function upgradeThreshold(){ return Math.floor(UPGRADE_BASE_COST + (weaponLevel-1)*10); }
+  function campfireThreshold(){ return campfireBuilt ? Math.floor(CAMPFIRE_BASE_COST*1.6*campfireLevel) : CAMPFIRE_BASE_COST; }
+
+  const stations = {
+    upgrade: { dx:-95, dy:20, r:52, progress:0, label:'Upgrade', icon:'⚔' },
+    campfire: { dx:-95, dy:150, r:52, progress:0, label:'Campfire', icon:'🔥' }
+  };
+
+  let cam = {x:0,y:0};
+
+  // ---------- ground texture pattern ----------
+  const grassTile = document.createElement('canvas');
+  grassTile.width = 96; grassTile.height = 96;
+  (function buildGrassTile(){
+    const g = grassTile.getContext('2d');
+    g.fillStyle = '#274d2e'; g.fillRect(0,0,96,96);
+    g.fillStyle = '#2c5634';
+    g.beginPath(); g.moveTo(0,96); g.lineTo(96,0); g.lineTo(96,40); g.lineTo(40,96); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(0,0); g.lineTo(56,0); g.lineTo(0,56); g.closePath(); g.fill();
+    // scattered tufts / speckle
+    let seed = 7;
+    function rnd(){ seed = (seed*9301+49297)%233280; return seed/233280; }
+    for(let i=0;i<26;i++){
+      const tx = rnd()*96, ty = rnd()*96, r = 1.2+rnd()*1.6;
+      g.fillStyle = rnd()>0.5 ? 'rgba(90,150,90,0.35)' : 'rgba(15,35,20,0.3)';
+      g.beginPath(); g.arc(tx,ty,r,0,Math.PI*2); g.fill();
+    }
+  })();
+  const grassPattern = ctx.createPattern(grassTile, 'repeat');
+
+  function drawGround(){
+    const offX = (((-cam.x + W/2) % 96) + 96) % 96;
+    const offY = (((-cam.y + H/2) % 96) + 96) % 96;
+    ctx.save();
+    ctx.translate(offX-96, offY-96);
+    ctx.fillStyle = grassPattern;
+    ctx.fillRect(-96,-96,W+192,H+192);
+    ctx.restore();
+  }
+
+
+  function resetGame(){
+    stageMult = 1 + (selectedStage-1)*0.35;
+    camp.x = 0; camp.y = 0;
+    player.x = 40; player.y = 60; player.invuln = 0;
+    player.maxHp = metaHpVal(metaHpLevel); player.hp = player.maxHp;
+    carriedWood = 0; weaponLevel = 1; weaponDamage = metaMeleeDmg(metaMeleeLevel); weaponRadius = 70; weaponAngle = 0;
+    orbitDist = 34; orbitCount = 1 + (metaPetUnlocked?1:0); critChance = 0; critMult = 2; lifesteal = 0; thornsDmg = 0;
+    regenPerSec = metaCampfireHealLevel*0.8; armorFlat = 0; goldGainMult = 1; incomingDmgMult = 1; chopMult = 1; depositMult = 1;
+    chopRangeMult = 1; treeRespawnMult = 1; critChopChance = 0; bonusWoodPerTree = 0; bonusGoldPerTree = 0;
+    fireballLevel = metaRangedUnlocked ? 1 : 0; fireballTimer = 0; meteorCore = false; fireballs = [];
+    awaitingCardChoice = false; document.getElementById('cardOverlay').classList.add('hidden');
+    campfireLevel = 0; campfireBuilt = false;
+    stations.upgrade.progress = 0; stations.campfire.progress = 0;
+    wave = 1; waveEnemiesKilled = 0; waveEnemiesSpawned = 0; waveEnemiesTotal = enemiesForWave(1);
+    spawnTimer = 0; waveActive = false; waveBreakTimer = 2; kills = 0; gameOver = false;
+    enemies = []; particles = []; floatTexts = [];
+    generateTrees();
+    generateOutposts();
+    updateHud();
+  }
+
+  function enemiesForWave(w){ return 7 + w*4; }
+
+  function generateTrees(){
+    trees = [];
+    // Every tree in the world is now choppable for wood, spread across a much bigger map.
+    for(let i=0;i<260;i++){
+      const ang = Math.random()*Math.PI*2;
+      const dist = 160 + Math.random()*1750;
+      const x = camp.x + Math.cos(ang)*dist;
+      const y = camp.y + Math.sin(ang)*dist;
+      const maxHp = 10;
+      trees.push({x,y, s:0.8+Math.random()*0.6, harvestable:true, hp:maxHp, maxHp, fallen:false, respawnTimer:0, chopFlash:0});
+    }
+  }
+
+  // ---------- Outpost camps: bring wood to them out in the field for a bonus upgrade ----------
+  function generateOutposts(){
+    outposts = [];
+    for(let i=0;i<OUTPOST_COUNT;i++){
+      const ang = (Math.PI*2/OUTPOST_COUNT)*i + (Math.random()-0.5)*0.5;
+      const dist = 850 + Math.random()*950;
+      const x = camp.x + Math.cos(ang)*dist;
+      const y = camp.y + Math.sin(ang)*dist;
+      outposts.push({x,y,r:50,progress:0,claimed:false});
+    }
+  }
+
+  function claimOutpost(o){
+    o.claimed = true;
+    spawnBurst(o.x,o.y,'#ffd9a0');
+    spawnFloat(o.x,o.y-26,'Outpost claimed!','#ffd9a0');
+    showToast('OUTPOST CLAIMED!');
+    let eligible = CARD_POOL.filter(c=>c.available() && (c.rarity==='rare'||c.rarity==='epic'||c.rarity==='legendary'));
+    if(eligible.length===0) eligible = CARD_POOL.filter(c=>c.available());
+    openCardChoice('🏕️ OUTPOST CAMP CLAIMED!', eligible);
+  }
+
+  function updateOutposts(dt){
+    if(carriedWood<=0) return;
+    for(const o of outposts){
+      if(o.claimed) continue;
+      const d = Math.hypot(player.x-o.x, player.y-o.y);
+      if(d < o.r && carriedWood>0){
+        const drain = Math.min(carriedWood, DEPOSIT_RATE*depositMult*dt);
+        carriedWood -= drain;
+        o.progress += drain;
+        if(o.progress >= OUTPOST_WOOD_THRESHOLD){
+          claimOutpost(o);
+        }
+      }
+    }
+  }
+
+  // ---------- Keyboard input ----------
+  const keys = {};
+  window.addEventListener('keydown', e=>{ keys[e.key.toLowerCase()] = true; });
+  window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; });
+
+  function getMoveVec(){
+    let x=0,y=0;
+    if(keys['w']||keys['arrowup']) y-=1;
+    if(keys['s']||keys['arrowdown']) y+=1;
+    if(keys['a']||keys['arrowleft']) x-=1;
+    if(keys['d']||keys['arrowright']) x+=1;
+    const m = Math.hypot(x,y);
+    if(m>0){ x/=m; y/=m; }
+    return {x,y};
+  }
+
+  function showToast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.style.opacity='1'; t.style.transform='translate(-50%,-60%)';
+    t.style.transition='none';
+    requestAnimationFrame(()=>{
+      t.style.transition='opacity 1.1s ease, transform 1.1s ease';
+      t.style.opacity='0'; t.style.transform='translate(-50%,-90%)';
+    });
+  }
+
+  function updateHud(){
+    document.getElementById('waveText').textContent = 'Wave '+wave+' / '+MAX_WAVE;
+    const prog = waveEnemiesTotal>0 ? (waveEnemiesKilled/waveEnemiesTotal) : 0;
+    document.getElementById('waveProgressFill').style.width = Math.min(100,prog*100)+'%';
+    document.getElementById('woodCount').textContent = Math.floor(carriedWood);
+    document.getElementById('hudGoldCount').textContent = gold;
+    document.getElementById('hpFill').style.width = Math.max(0,(player.hp/player.maxHp*100))+'%';
+    document.getElementById('hpLabel').textContent = 'HP '+Math.max(0,Math.round(player.hp))+'/'+player.maxHp;
+  }
+
+  function spawnBurst(x,y,color){
+    for(let i=0;i<14;i++){
+      const a = Math.random()*Math.PI*2, sp = 60+Math.random()*100;
+      particles.push({x,y,vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:0.5+Math.random()*0.3, color, size:3+Math.random()*3});
+    }
+  }
+  function spawnFloat(x,y,text,color){
+    floatTexts.push({x,y,text,color,life:0.9,vy:-40});
+  }
+
+  // ---------- Level-up card system ----------
+  const RARITY_LABEL  = { common:'Common', uncommon:'Uncommon', rare:'Rare', epic:'Epic', legendary:'Legendary' };
+  const RARITY_WEIGHT = { common:50, uncommon:28, rare:14, epic:6, legendary:2 };
+
+  const CARD_POOL = [
+    // ---- Common (grey) — small, always repeatable ----
+    { id:'dmg1', name:'Sharpened Blade', icon:'🗡️', rarity:'common', desc:'+15% weapon damage',
+      available:()=>true, apply:()=>{ weaponDamage = Math.round(weaponDamage*1.15); } },
+    { id:'spd1', name:'Quick Feet', icon:'👟', rarity:'common', desc:'+10% move speed',
+      available:()=>true, apply:()=>{ player.speed = Math.round(player.speed*1.10); } },
+    { id:'swing1', name:'Loose Grip', icon:'🌀', rarity:'common', desc:'+10% swing speed',
+      available:()=>true, apply:()=>{ weaponSpeed *= 1.10; } },
+    { id:'chop1', name:"Woodsman's Focus", icon:'🪓', rarity:'common', desc:'+20% chopping speed',
+      available:()=>true, apply:()=>{ chopMult *= 1.20; } },
+    { id:'hp1', name:'Thick Hide', icon:'🩹', rarity:'common', desc:'+10 max HP, heal 10',
+      available:()=>true, apply:()=>{ player.maxHp += 10; player.hp = Math.min(player.maxHp, player.hp+10); } },
+    { id:'gold1', name:'Coin Pouch', icon:'👛', rarity:'common', desc:'+10% gold from kills',
+      available:()=>true, apply:()=>{ goldGainMult *= 1.10; } },
+    { id:'deposit1', name:'Efficient Grip', icon:'🧤', rarity:'common', desc:'+10% wood deposit rate',
+      available:()=>true, apply:()=>{ depositMult *= 1.10; } },
+    { id:'crit_common', name:'Steady Aim', icon:'🎯', rarity:'common', desc:'+5% crit chance',
+      available:()=>true, apply:()=>{ critChance = Math.min(0.8, critChance+0.05); } },
+    { id:'regrow_common', name:'Fast Regrowth', icon:'🌱', rarity:'common', desc:'Felled trees grow back 15% faster',
+      available:()=>true, apply:()=>{ treeRespawnMult *= 0.85; } },
+    { id:'bundle_common', name:'Bundling Rope', icon:'🪢', rarity:'common', desc:'+2 bonus wood whenever a tree falls',
+      available:()=>true, apply:()=>{ bonusWoodPerTree += 2; } },
+
+    // ---- Uncommon (green) — repeatable ----
+    { id:'reach1', name:'Longer Reach', icon:'📏', rarity:'uncommon', desc:'+18% orbit range',
+      available:()=>true, apply:()=>{ orbitDist = Math.round(orbitDist*1.18); } },
+    { id:'spd2', name:'Brisk Steps', icon:'💨', rarity:'uncommon', desc:'+20% move speed',
+      available:()=>true, apply:()=>{ player.speed = Math.round(player.speed*1.20); } },
+    { id:'dmg2', name:'Heavy Strikes', icon:'💥', rarity:'uncommon', desc:'+25% weapon damage',
+      available:()=>true, apply:()=>{ weaponDamage = Math.round(weaponDamage*1.25); } },
+    { id:'hp2', name:'Vitality Surge', icon:'❤️', rarity:'uncommon', desc:'+25 max HP, full heal',
+      available:()=>true, apply:()=>{ player.maxHp += 25; player.hp = player.maxHp; } },
+    { id:'chop2', name:'Efficient Harvest', icon:'🧺', rarity:'uncommon', desc:'+30% wood gathering & deposit rate',
+      available:()=>true, apply:()=>{ chopMult *= 1.30; depositMult *= 1.30; } },
+    { id:'gold2', name:"Prospector's Eye", icon:'🔍', rarity:'uncommon', desc:'+20% gold from kills',
+      available:()=>true, apply:()=>{ goldGainMult *= 1.20; } },
+    { id:'regen_uncommon', name:'Mending Wounds', icon:'🌿', rarity:'uncommon', desc:'Heal 1.5 HP every second',
+      available:()=>true, apply:()=>{ regenPerSec += 1.5; } },
+    { id:'armor_uncommon', name:'Padded Wrap', icon:'🧣', rarity:'uncommon', desc:'Reduce incoming damage by 1',
+      available:()=>true, apply:()=>{ armorFlat += 1; } },
+    { id:'widesw_uncommon', name:"Woodsman's Reach", icon:'📐', rarity:'uncommon', desc:'+15% sword chopping range',
+      available:()=>true, apply:()=>{ chopRangeMult *= 1.15; } },
+    { id:'bundle_uncommon', name:"Lumberjack's Sack", icon:'🎒', rarity:'uncommon', desc:'+4 bonus wood whenever a tree falls',
+      available:()=>true, apply:()=>{ bonusWoodPerTree += 4; } },
+
+    // ---- Rare (blue) — repeatable ----
+    { id:'orbit_add', name:'Extra Blade', icon:'⚔️', rarity:'rare', desc:'+1 orbiting sword',
+      available:()=>orbitCount<10, apply:()=>{ orbitCount = Math.min(10, orbitCount+1); } },
+    { id:'fireball_unlock', name:'Ember Bolt', icon:'🔥', rarity:'rare', desc:'Unlocks a Fireball that auto-targets nearby enemies',
+      available:()=>fireballLevel<1, apply:()=>{ fireballLevel = 1; } },
+    { id:'vamp1', name:'Vampiric Edge', icon:'🩸', rarity:'rare', desc:'Heal 2 HP on every kill',
+      available:()=>true, apply:()=>{ lifesteal += 2; } },
+    { id:'adren1', name:'Adrenaline', icon:'⚡', rarity:'rare', desc:'+12% move speed & +12% swing speed',
+      available:()=>true, apply:()=>{ player.speed = Math.round(player.speed*1.12); weaponSpeed *= 1.12; } },
+    { id:'armor1', name:'Second Skin', icon:'🛡️', rarity:'rare', desc:'Reduce incoming damage by 2',
+      available:()=>true, apply:()=>{ armorFlat += 2; } },
+    { id:'crit_rare', name:'Sharp Reflexes', icon:'👁️', rarity:'rare', desc:'+12% crit chance',
+      available:()=>true, apply:()=>{ critChance = Math.min(0.8, critChance+0.12); } },
+    { id:'gold3', name:'Treasure Hunter', icon:'💰', rarity:'rare', desc:'+40% gold from kills',
+      available:()=>true, apply:()=>{ goldGainMult *= 1.40; } },
+    { id:'hp_rare', name:'Vitality Core', icon:'💗', rarity:'rare', desc:'+15 max HP, heal 15',
+      available:()=>true, apply:()=>{ player.maxHp += 15; player.hp = Math.min(player.maxHp, player.hp+15); } },
+    { id:'timberfall_rare', name:'Timberfall', icon:'🪵', rarity:'rare', desc:'Chance to instantly fell any tree you\u2019re chopping',
+      available:()=>true, apply:()=>{ critChopChance += 0.20; } },
+    { id:'goldwood_rare', name:'Golden Grove', icon:'🌟', rarity:'rare', desc:'+2 bonus gold whenever a tree falls',
+      available:()=>true, apply:()=>{ bonusGoldPerTree += 2; } },
+    { id:'harvestmoon_rare', name:'Harvest Momentum', icon:'🌾', rarity:'rare', desc:'+35% chopping speed & +20% deposit rate',
+      available:()=>true, apply:()=>{ chopMult *= 1.35; depositMult *= 1.20; } },
+
+    // ---- Epic (purple) — repeatable ----
+    { id:'fireball_boost', name:'Ember Mastery', icon:'☄️', rarity:'epic', desc:'Fireball hits harder and fires faster',
+      available:()=>fireballLevel>=1 && fireballLevel<30, apply:()=>{ fireballLevel += 1; } },
+    { id:'crit1', name:'Critical Fury', icon:'🎯', rarity:'epic', desc:'+20% chance to deal double damage',
+      available:()=>true, apply:()=>{ critChance = Math.min(0.8, critChance+0.20); } },
+    { id:'thorn1', name:'Thorned Bark', icon:'🌵', rarity:'epic', desc:'Enemies take 8 damage when they touch you',
+      available:()=>true, apply:()=>{ thornsDmg += 8; } },
+    { id:'regen1', name:'Regeneration', icon:'💚', rarity:'epic', desc:'Heal 3 HP every second',
+      available:()=>true, apply:()=>{ regenPerSec += 3; } },
+    { id:'armor_epic', name:'Iron Will', icon:'🪖', rarity:'epic', desc:'Reduce incoming damage by 4',
+      available:()=>true, apply:()=>{ armorFlat += 4; } },
+    { id:'critmult_epic', name:'Executioner', icon:'☠️', rarity:'epic', desc:'+0.5x critical damage multiplier',
+      available:()=>true, apply:()=>{ critMult += 0.5; } },
+    { id:'risky_epic', name:'Reckless Aggression', icon:'🔪', rarity:'epic', desc:'+30% weapon damage, but take 10% more damage',
+      available:()=>true, apply:()=>{ weaponDamage = Math.round(weaponDamage*1.30); incomingDmgMult *= 1.10; } },
+    { id:'timberfall_epic', name:'Splinter Storm', icon:'💫', rarity:'epic', desc:'Big chance to instantly fell any tree you\u2019re chopping',
+      available:()=>true, apply:()=>{ critChopChance += 0.40; } },
+    { id:'ancientgrowth_epic', name:'Ancient Growth', icon:'🌳', rarity:'epic', desc:'Trees regrow 35% faster & +25% chopping range',
+      available:()=>true, apply:()=>{ treeRespawnMult *= 0.65; chopRangeMult *= 1.25; } },
+    { id:'goldwood_epic', name:'Amber Grove', icon:'🍯', rarity:'epic', desc:'+6 bonus gold whenever a tree falls',
+      available:()=>true, apply:()=>{ bonusGoldPerTree += 6; } },
+
+    // ---- Legendary (gold) — repeatable ----
+    { id:'orbit_storm', name:'Blade Storm', icon:'🌪️', rarity:'legendary', desc:'Adds TWO more orbiting swords at once',
+      available:()=>orbitCount<10, apply:()=>{ orbitCount = Math.min(10, orbitCount+2); } },
+    { id:'meteor_core', name:'Meteor Core', icon:'🌠', rarity:'legendary', desc:'Fireball explodes, hitting every enemy in its blast radius',
+      available:()=>fireballLevel>=1 && !meteorCore, apply:()=>{ meteorCore = true; } },
+    { id:'berserk1', name:"Berserker's Heart", icon:'👹', rarity:'legendary', desc:'+40% weapon damage & +25% swing speed',
+      available:()=>true, apply:()=>{ weaponDamage = Math.round(weaponDamage*1.40); weaponSpeed *= 1.25; } },
+    { id:'phoenix1', name:'Phoenix Ember', icon:'🕊️', rarity:'legendary', desc:'+40 max HP and a full heal',
+      available:()=>true, apply:()=>{ player.maxHp += 40; player.hp = player.maxHp; } },
+    { id:'gilded_greed', name:'Gilded Greed', icon:'🏆', rarity:'legendary', desc:'+75% gold from kills, but take 15% more damage',
+      available:()=>true, apply:()=>{ goldGainMult *= 1.75; incomingDmgMult *= 1.15; } },
+    { id:'windwalker', name:'Windwalker', icon:'🌬️', rarity:'legendary', desc:'+30% move speed & +20% swing speed',
+      available:()=>true, apply:()=>{ player.speed = Math.round(player.speed*1.30); weaponSpeed *= 1.20; } },
+    { id:'master_lumberjack', name:'Master Lumberjack', icon:'🪓', rarity:'legendary', desc:'+50% chop speed, +50% deposit rate, trees regrow 45% faster',
+      available:()=>true, apply:()=>{ chopMult *= 1.50; depositMult *= 1.50; treeRespawnMult *= 0.55; } },
+  ];
+
+  function weightedSample(pool, n){
+    const arr = pool.slice();
+    const result = [];
+    while(result.length < n && arr.length > 0){
+      const total = arr.reduce((s,c)=>s+RARITY_WEIGHT[c.rarity], 0);
+      let r = Math.random()*total;
+      let idx = 0;
+      for(; idx<arr.length; idx++){
+        r -= RARITY_WEIGHT[arr[idx].rarity];
+        if(r<=0) break;
+      }
+      idx = Math.min(idx, arr.length-1);
+      result.push(arr[idx]);
+      arr.splice(idx,1);
+    }
+    return result;
+  }
+
+  function openCardChoice(title, poolOverride){
+    awaitingCardChoice = true;
+    const titleEl = document.getElementById('cardOverlayTitle');
+    if(titleEl) titleEl.textContent = title || '⚔ WEAPON UPGRADE!';
+    let eligible = (poolOverride || CARD_POOL).filter(c=>c.available());
+    if(eligible.length < 3) eligible = CARD_POOL.filter(c=>c.available() || true); // fallback safety net
+    const picks = weightedSample(eligible, 3);
+    const row = document.getElementById('cardRow');
+    row.innerHTML = '';
+    picks.forEach(card=>{
+      const div = document.createElement('div');
+      div.className = 'upgradeCard rarity-'+card.rarity;
+      div.innerHTML =
+        '<div class="cardRarity">'+RARITY_LABEL[card.rarity]+'</div>'+
+        '<div class="cardIcon">'+card.icon+'</div>'+
+        '<div class="cardName">'+card.name+'</div>'+
+        '<div class="cardDesc">'+card.desc+'</div>';
+      div.addEventListener('click', ()=>{ card.apply(); closeCardChoice(); });
+      row.appendChild(div);
+    });
+    document.getElementById('cardOverlay').classList.remove('hidden');
+  }
+
+  function closeCardChoice(){
+    document.getElementById('cardOverlay').classList.add('hidden');
+    awaitingCardChoice = false;
+    lastT = 0;
+  }
+
+  function applyUpgradeLevel(){
+    weaponLevel++;
+    spawnBurst(player.x, player.y, '#ffd9a0');
+    openCardChoice();
+  }
+  function applyCampfireLevel(){
+    if(!campfireBuilt){ campfireBuilt = true; campfireLevel = 1; showToast('CAMPFIRE LIT!'); }
+    else { campfireLevel++; player.maxHp += 20; player.hp = Math.min(player.maxHp, player.hp+20); showToast('CAMPFIRE LV '+campfireLevel+'!'); }
+    spawnBurst(camp.x+stations.campfire.dx, camp.y+stations.campfire.dy, '#ff9d4d');
+  }
+
+  function updateStations(dt){
+    if(carriedWood<=0) return;
+    for(const key of ['upgrade','campfire']){
+      if(key==='upgrade' && awaitingCardChoice) continue;
+      const st = stations[key];
+      const sx = camp.x+st.dx, sy = camp.y+st.dy;
+      const d = Math.hypot(player.x-sx, player.y-sy);
+      if(d < st.r && carriedWood>0){
+        const drain = Math.min(carriedWood, DEPOSIT_RATE*depositMult*dt);
+        carriedWood -= drain;
+        st.progress += drain;
+        let threshold = key==='upgrade' ? upgradeThreshold() : campfireThreshold();
+        while(st.progress >= threshold){
+          st.progress -= threshold;
+          if(key==='upgrade') applyUpgradeLevel(); else applyCampfireLevel();
+          if(key==='upgrade' && awaitingCardChoice) break;
+          threshold = key==='upgrade' ? upgradeThreshold() : campfireThreshold();
+        }
+      }
+    }
+  }
+
+  function updateFireball(dt){
+    if(fireballLevel>0){
+      fireballTimer -= dt;
+      const interval = Math.max(0.35, 2.0 - (fireballLevel-1)*0.15);
+      if(fireballTimer<=0 && enemies.length>0){
+        fireballTimer = interval;
+        let nearest=null, nd=Infinity;
+        for(const e of enemies){
+          const dd = Math.hypot(e.x-player.x, e.y-player.y);
+          if(dd<nd){ nd=dd; nearest=e; }
+        }
+        if(nearest){
+          const ang = Math.atan2(nearest.y-player.y, nearest.x-player.x);
+          const dmg = 15 + (fireballLevel-1)*9;
+          const rad = meteorCore ? 42 : 12 + Math.min(16,(fireballLevel-1)*2);
+          fireballs.push({ x:player.x, y:player.y, vx:Math.cos(ang)*380, vy:Math.sin(ang)*380, dmg, r:rad, life:1.8 });
+        }
+      }
+    }
+    for(let i=fireballs.length-1; i>=0; i--){
+      const f = fireballs[i];
+      f.x += f.vx*dt; f.y += f.vy*dt; f.life -= dt;
+      let hit = false;
+      if(meteorCore){
+        for(const e of enemies){
+          const dd = Math.hypot(e.x-f.x, e.y-f.y);
+          if(dd < e.r+f.r){ e.hp -= f.dmg; e.hitFlash = 0.1; hit = true; }
+        }
+        if(hit) spawnBurst(f.x, f.y, '#ff7a3d');
+      } else {
+        for(const e of enemies){
+          const dd = Math.hypot(e.x-f.x, e.y-f.y);
+          if(dd < e.r+f.r){
+            e.hp -= f.dmg; e.hitFlash = 0.1;
+            spawnBurst(f.x, f.y, '#ff7a3d');
+            hit = true;
+            break;
+          }
+        }
+      }
+      if(hit || f.life<=0) fireballs.splice(i,1);
+    }
+  }
+
+  const CHOP_RANGE_BASE = 40;
+  const CHOP_RATE = 2.4;
+  const TREE_RESPAWN_BASE = 22;
+
+  function updateTrees(dt){
+    const chopRange = CHOP_RANGE_BASE * chopRangeMult;
+    for(const t of trees){
+      if(!t.harvestable) continue;
+      if(t.fallen){
+        t.respawnTimer -= dt;
+        if(t.respawnTimer<=0){ t.fallen=false; t.hp=t.maxHp; }
+        continue;
+      }
+      if(t.chopFlash>0) t.chopFlash -= dt;
+
+      // The orbiting sword(s) do the actual chopping — swing it into a tree to harvest.
+      let hitBySword = false;
+      for(let oi=0; oi<orbitCount; oi++){
+        const oAngle = weaponAngle + oi*(Math.PI*2/orbitCount);
+        const owx = player.x + Math.cos(oAngle)*orbitDist;
+        const owy = player.y + Math.sin(oAngle)*orbitDist;
+        if(Math.hypot(owx-t.x, owy-t.y) < chopRange){ hitBySword = true; break; }
+      }
+
+      if(hitBySword){
+        const dmg = CHOP_RATE*chopMult*dt;
+        t.hp -= dmg;
+        carriedWood += dmg;
+        t.chopFlash = 0.1;
+        if(Math.random()<0.06) spawnFloat(t.x, t.y-20, '+', '#ffd9a0');
+        if(critChopChance>0 && Math.random() < critChopChance*dt){
+          t.hp = 0;
+          spawnFloat(t.x, t.y-34, 'TIMBER!', '#ffcf40');
+        }
+        if(t.hp<=0){
+          t.fallen = true; t.respawnTimer = TREE_RESPAWN_BASE * treeRespawnMult;
+          if(bonusWoodPerTree>0) carriedWood += bonusWoodPerTree;
+          if(bonusGoldPerTree>0) gold += bonusGoldPerTree;
+          spawnBurst(t.x,t.y,'#9a6b3a');
+          spawnFloat(t.x,t.y-24,'Tree felled'+(bonusWoodPerTree>0?' +'+bonusWoodPerTree+'🪵':'')+(bonusGoldPerTree>0?' +'+bonusGoldPerTree+'🪙':''),'#c9a876');
+        }
+      }
+    }
+  }
+
+  function spawnEnemy(){
+    // Bigger world means enemies come from further out.
+    const clearingR = 620 + Math.min(950, wave*60);
+    const ang = Math.random()*Math.PI*2;
+    const x = camp.x + Math.cos(ang)*clearingR;
+    const y = camp.y + Math.sin(ang)*clearingR;
+    const hpBase = (14 + wave*6.5)*stageMult;
+    const speedScale = Math.min(1.4,(1+(stageMult-1)*0.3));
+
+    // Pick an enemy type. Tougher/rarer types unlock as waves progress.
+    let type = 'normal';
+    const roll = Math.random();
+    if(wave>=2 && roll<0.09) type = 'gold';        // rare: hits hard, but drops a lot of gold
+    else if(wave>=2 && roll<0.09+0.20) type = 'fast';   // scout: fragile but very quick
+    else if(wave>=3 && roll<0.09+0.20+0.20) type = 'big'; // brute: slow tank
+
+    let r, hp, speed, dmg, goldMult;
+    if(type==='big'){
+      r=24; hp=hpBase*2.7; speed=(30+wave*2+Math.random()*10)*speedScale; dmg=15*stageMult; goldMult=5;
+    } else if(type==='fast'){
+      r=10; hp=hpBase*0.5; speed=(100+wave*3.5+Math.random()*16)*speedScale; dmg=5*stageMult; goldMult=1;
+    } else if(type==='gold'){
+      r=16; hp=hpBase*1.35; speed=(52+wave*2.2+Math.random()*10)*speedScale; dmg=17*stageMult; goldMult=9;
+    } else {
+      r=13; hp=hpBase; speed=(46+wave*2.2+Math.random()*10)*speedScale; dmg=7.5*stageMult; goldMult=1;
+    }
+
+    enemies.push({
+      x,y, r, hp, maxHp:hp, speed, dmg, type, big: type==='big', goldMult, hitFlash:0
+    });
+    waveEnemiesSpawned++;
+  }
+
+  // ---------- Main loop ----------
+  let lastT = 0;
+  function loop(ts){
+    if(!running) return;
+    if(!lastT) lastT = ts;
+    let dt = (ts-lastT)/1000; lastT = ts;
+    dt = Math.min(dt, 0.05);
+    if(!awaitingCardChoice) update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function update(dt){
+    if(gameOver) return;
+
+    const mv = getMoveVec();
+    player.x += mv.x*player.speed*dt;
+    player.y += mv.y*player.speed*dt;
+
+    const distFromCamp = Math.hypot(player.x-camp.x, player.y-camp.y);
+    const WORLD_RADIUS = 1950;
+    if(distFromCamp>WORLD_RADIUS){
+      const a = Math.atan2(player.y-camp.y, player.x-camp.x);
+      player.x = camp.x+Math.cos(a)*WORLD_RADIUS; player.y = camp.y+Math.sin(a)*WORLD_RADIUS;
+    }
+
+    if(player.invuln>0) player.invuln -= dt;
+    if(campfireBuilt){ player.hp = Math.min(player.maxHp, player.hp + campfireLevel*1.2*dt); }
+    if(regenPerSec>0){ player.hp = Math.min(player.maxHp, player.hp + regenPerSec*dt); }
+
+    cam.x += (player.x-cam.x)*Math.min(1,dt*6);
+    cam.y += (player.y-cam.y)*Math.min(1,dt*6);
+
+    weaponAngle += weaponSpeed*dt;
+
+    updateTrees(dt);
+    updateStations(dt);
+    updateOutposts(dt);
+    updateFireball(dt);
+
+    if(!waveActive){
+      waveBreakTimer -= dt;
+      if(waveBreakTimer<=0){
+        waveActive = true; spawnTimer=0; waveEnemiesSpawned=0; waveEnemiesKilled=0;
+        waveEnemiesTotal = enemiesForWave(wave);
+      }
+    } else {
+      spawnTimer -= dt;
+      if(spawnTimer<=0 && waveEnemiesSpawned<waveEnemiesTotal){
+        spawnEnemy(); spawnTimer = Math.max(0.35, spawnInterval - wave*0.05);
+      }
+      if(waveEnemiesKilled>=waveEnemiesTotal && enemies.length===0){
+        waveActive = false;
+        if(wave>=MAX_WAVE){ winGame(); return; }
+        wave++;
+        waveBreakTimer = 4;
+        showToast('WAVE '+wave+' INCOMING');
+      }
+    }
+
+    for(let i=enemies.length-1;i>=0;i--){
+      const e = enemies[i];
+      const dx = player.x-e.x, dy=player.y-e.y;
+      const d = Math.hypot(dx,dy)||1;
+      const tx = player.x, ty = player.y;
+      const ddx = tx-e.x, ddy=ty-e.y, dd = Math.hypot(ddx,ddy)||1;
+      e.x += (ddx/dd)*e.speed*dt;
+      e.y += (ddy/dd)*e.speed*dt;
+      if(e.hitFlash>0) e.hitFlash -= dt;
+
+      if(d < e.r+player.r && player.invuln<=0){
+        const dmgTaken = Math.max(1, (e.dmg - armorFlat) * incomingDmgMult);
+        player.hp -= dmgTaken;
+        player.invuln = 0.6;
+        spawnBurst(player.x, player.y, '#ff5050');
+        if(thornsDmg>0){ e.hp -= thornsDmg; e.hitFlash = 0.1; }
+        if(player.hp<=0){ player.hp=0; loseGame(); return; }
+      }
+
+      for(let oi=0; oi<orbitCount; oi++){
+        const oAngle = weaponAngle + oi*(Math.PI*2/orbitCount);
+        const owx = player.x + Math.cos(oAngle)*orbitDist;
+        const owy = player.y + Math.sin(oAngle)*orbitDist;
+        const wdd = Math.hypot(owx-e.x, owy-e.y);
+        if(wdd < 20+e.r){
+          let dmg = weaponDamage*dt*6;
+          if(Math.random()<critChance) dmg *= critMult;
+          e.hp -= dmg;
+          e.hitFlash = 0.08;
+        }
+      }
+
+      if(e.hp<=0){
+        kills++;
+        waveEnemiesKilled++;
+        const goldWon = Math.max(1, Math.round((e.goldMult||1) * goldGainMult));
+        gold += goldWon;
+        if(lifesteal>0) player.hp = Math.min(player.maxHp, player.hp+lifesteal);
+        const burstColor = e.type==='gold' ? '#ffd75e' : e.type==='fast' ? '#7fe98d' : e.big ? '#c96b3a' : '#9a6b3a';
+        spawnBurst(e.x,e.y, burstColor);
+        spawnFloat(e.x, e.y-16, '+'+goldWon+'🪙', '#ffd75e');
+        updateHud();
+        enemies.splice(i,1);
+      }
+    }
+
+    for(let i=particles.length-1;i>=0;i--){
+      const p = particles[i];
+      p.life -= dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=0.9; p.vy*=0.9;
+      if(p.life<=0) particles.splice(i,1);
+    }
+    for(let i=floatTexts.length-1;i>=0;i--){
+      const f = floatTexts[i];
+      f.life -= dt; f.y += f.vy*dt;
+      if(f.life<=0) floatTexts.splice(i,1);
+    }
+
+    updateHud();
+  }
+
+  // ---------- Drawing (shared helpers take a ctx so the home screen can reuse them) ----------
+  function worldToScreen(x,y){ return { x: x-cam.x+W/2, y: y-cam.y+H/2 }; }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    drawGround();
+
+    const campS = worldToScreen(camp.x,camp.y);
+    const clearGrad = ctx.createRadialGradient(campS.x,campS.y,20,campS.x,campS.y,460);
+    clearGrad.addColorStop(0,'#4a3c2a'); clearGrad.addColorStop(0.7,'rgba(74,60,42,0.35)'); clearGrad.addColorStop(1,'rgba(58,47,34,0)');
+    ctx.fillStyle = clearGrad;
+    ctx.beginPath(); ctx.arc(campS.x,campS.y,460,0,Math.PI*2); ctx.fill();
+
+    drawStation(ctx, stations.upgrade, 'upgrade');
+    drawStation(ctx, stations.campfire, 'campfire');
+
+    for(const t of trees){
+      const s = worldToScreen(t.x,t.y);
+      if(s.x<-80||s.x>W+80||s.y<-80||s.y>H+80) continue;
+      if(t.harvestable) drawResourceTree(ctx, s.x,s.y,t); else drawTree(ctx, s.x,s.y,t.s);
+    }
+
+    for(const o of outposts){
+      const s = worldToScreen(o.x,o.y);
+      if(s.x<-120||s.x>W+120||s.y<-120||s.y>H+120) continue;
+      drawOutpost(ctx, s.x, s.y, o);
+    }
+
+    drawCamp(ctx, campS.x, campS.y);
+
+    for(const e of enemies){ const s = worldToScreen(e.x,e.y); drawEnemy(ctx, s.x,s.y,e); }
+
+    const ps = worldToScreen(player.x,player.y);
+    drawPlayer(ctx, ps.x,ps.y);
+    for(let oi=0; oi<orbitCount; oi++){
+      const oAngle = weaponAngle + oi*(Math.PI*2/orbitCount);
+      const owx = player.x + Math.cos(oAngle)*orbitDist;
+      const owy = player.y + Math.sin(oAngle)*orbitDist;
+      const ows = worldToScreen(owx,owy);
+      drawWeapon(ctx, ows.x, ows.y, oAngle);
+    }
+    for(const f of fireballs){
+      const fs = worldToScreen(f.x,f.y);
+      ctx.save();
+      const glow = ctx.createRadialGradient(fs.x,fs.y,0,fs.x,fs.y,f.r*2.2);
+      glow.addColorStop(0,'rgba(255,180,80,0.9)'); glow.addColorStop(1,'rgba(255,120,40,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(fs.x,fs.y,f.r*2.2,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#ffcf80';
+      ctx.beginPath(); ctx.arc(fs.x,fs.y,f.r*0.6,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+
+    for(const p of particles){
+      const s = worldToScreen(p.x,p.y);
+      ctx.globalAlpha = Math.max(0,p.life*2);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(s.x,s.y,p.size,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+
+    for(const f of floatTexts){
+      const s = worldToScreen(f.x,f.y);
+      ctx.globalAlpha = Math.max(0,f.life);
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font='bold 13px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(f.text, s.x+1, s.y+1);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, s.x, s.y);
+    }
+    ctx.globalAlpha=1;
+
+    // vignette for depth
+    const vg = ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.35,W/2,H/2,Math.max(W,H)*0.72);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.38)');
+    ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
+
+    if(!waveActive && !gameOver){
+      ctx.save();
+      ctx.textAlign='center';
+      const bw = 220, bh = 40, bx = W/2-bw/2, by = 76;
+      ctx.fillStyle='rgba(10,20,15,0.72)'; ctx.strokeStyle='rgba(255,217,160,0.5)'; ctx.lineWidth=2;
+      roundRect(ctx,bx,by,bw,bh,12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#ffd9a0'; ctx.font='bold 16px sans-serif';
+      if(waveBreakTimer>0) ctx.fillText('Next wave in '+Math.ceil(waveBreakTimer)+'...', W/2, by+26);
+      ctx.restore();
+    }
+  }
+
+  function drawStation(c, st, key){
+    const x = camp.x+st.dx, y = camp.y+st.dy;
+    const s = worldToScreen(x,y);
+    const d = Math.hypot(player.x-x, player.y-y);
+    const active = d < st.r;
+    const threshold = key==='upgrade' ? upgradeThreshold() : campfireThreshold();
+    const pct = Math.min(1, st.progress/threshold);
+    const pulse = active ? (0.5+0.5*Math.sin(performance.now()/220)) : 0;
+
+    c.save();
+    if(active){
+      c.strokeStyle = 'rgba(255,217,160,'+(0.35+0.35*pulse)+')';
+      c.lineWidth = 3;
+    } else {
+      c.strokeStyle = 'rgba(255,255,255,0.12)';
+      c.lineWidth = 2; c.setLineDash([6,6]);
+    }
+    c.beginPath(); c.arc(s.x,s.y,st.r,0,Math.PI*2); c.stroke();
+    c.setLineDash([]); c.restore();
+
+    const panelW = 100, panelH = 60;
+    const px = s.x-panelW/2, py = s.y-panelH/2;
+    c.save();
+    const panelGrad = c.createLinearGradient(px,py,px,py+panelH);
+    panelGrad.addColorStop(0,'rgba(28,42,32,0.88)'); panelGrad.addColorStop(1,'rgba(10,18,13,0.88)');
+    c.fillStyle = panelGrad;
+    c.strokeStyle = active? '#ffd9a0' : 'rgba(255,255,255,0.22)';
+    c.lineWidth = 2;
+    roundRect(c, px, py, panelW, panelH, 12);
+    c.fill(); c.stroke();
+    c.restore();
+
+    // icon badge
+    const badgeR = 15;
+    c.save();
+    const badgeGrad = c.createRadialGradient(s.x,py-2,2,s.x,py-2,badgeR);
+    badgeGrad.addColorStop(0, key==='upgrade' ? '#ffce7a' : '#ff9d5a');
+    badgeGrad.addColorStop(1, key==='upgrade' ? '#c9821f' : '#c9521f');
+    c.fillStyle = badgeGrad;
+    c.beginPath(); c.arc(s.x, py-2, badgeR, 0, Math.PI*2); c.fill();
+    c.strokeStyle='rgba(0,0,0,0.35)'; c.lineWidth=2; c.stroke();
+    c.font='14px sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+    c.fillStyle='#2b1a0e'; c.fillText(st.icon, s.x, py-1);
+    c.textBaseline='alphabetic';
+    c.restore();
+
+    c.textAlign='center'; c.fillStyle = '#ffd9a0'; c.font = 'bold 12px sans-serif';
+    const levelLabel = key==='upgrade' ? ('Lv '+weaponLevel) : (campfireBuilt? ('Lv '+campfireLevel) : 'Unlit');
+    c.fillText(st.label, s.x, py+22);
+    c.font='10px sans-serif'; c.fillStyle='#9db8a6';
+    c.fillText(levelLabel, s.x, py+34);
+
+    const barW = panelW-18;
+    c.fillStyle = 'rgba(0,0,0,0.4)'; roundRect(c, s.x-barW/2, py+40, barW, 8, 4); c.fill();
+    const barGrad = c.createLinearGradient(s.x-barW/2,0,s.x+barW/2,0);
+    if(key==='upgrade'){ barGrad.addColorStop(0,'#ffb15a'); barGrad.addColorStop(1,'#e8823d'); }
+    else { barGrad.addColorStop(0,'#ffcf80'); barGrad.addColorStop(1,'#ff9d4d'); }
+    c.fillStyle = barGrad;
+    if(pct>0){ roundRect(c, s.x-barW/2, py+40, barW*pct, 8, 4); c.fill(); }
+    c.fillStyle = '#fff'; c.font='9px sans-serif';
+    c.fillText(Math.floor(st.progress)+'/'+threshold, s.x, py+52);
+  }
+
+  function drawOutpost(c,x,y,o){
+    const d = Math.hypot(player.x-o.x, player.y-o.y);
+    const active = d < o.r && !o.claimed;
+    c.save();
+    c.fillStyle = o.claimed ? 'rgba(120,220,140,0.16)' : 'rgba(255,217,160,0.14)';
+    c.beginPath(); c.arc(x,y+10,86,0,Math.PI*2); c.fill();
+    c.restore();
+
+    drawCamp(c, x, y);
+
+    if(!o.claimed){
+      c.save();
+      c.strokeStyle = active ? 'rgba(255,217,160,0.7)' : 'rgba(255,255,255,0.18)';
+      c.lineWidth = active ? 3 : 2;
+      if(!active) c.setLineDash([6,6]);
+      c.beginPath(); c.arc(x,y+2,o.r,0,Math.PI*2); c.stroke();
+      c.setLineDash([]);
+      c.restore();
+
+      const barW = 74;
+      c.fillStyle='rgba(0,0,0,0.45)'; roundRect(c, x-barW/2, y+38, barW, 8, 4); c.fill();
+      const pct = Math.min(1, o.progress/OUTPOST_WOOD_THRESHOLD);
+      c.fillStyle='#ffcf80';
+      if(pct>0){ roundRect(c, x-barW/2, y+38, barW*pct, 8, 4); c.fill(); }
+      c.fillStyle='#fff'; c.font='bold 10px sans-serif'; c.textAlign='center';
+      c.fillText('Outpost '+Math.floor(o.progress)+'/'+OUTPOST_WOOD_THRESHOLD, x, y+58);
+    } else {
+      c.fillStyle='#7fe98d'; c.font='bold 11px sans-serif'; c.textAlign='center';
+      c.fillText('CLAIMED ✓', x, y+50);
+    }
+  }
+
+  function roundRect(c,x,y,w,h,r){
+    c.beginPath();
+    c.moveTo(x+r,y);
+    c.arcTo(x+w,y,x+w,y+h,r);
+    c.arcTo(x+w,y+h,x,y+h,r);
+    c.arcTo(x,y+h,x,y,r);
+    c.arcTo(x,y,x+w,y,r);
+    c.closePath();
+  }
+
+  function drawTree(c,x,y,scale){
+    c.save(); c.translate(x,y); c.scale(scale,scale);
+    // ground shadow
+    c.fillStyle='rgba(0,0,0,0.25)';
+    c.beginPath(); c.ellipse(0,20,20,7,0,0,Math.PI*2); c.fill();
+    // trunk
+    const trunkGrad = c.createLinearGradient(-4,0,4,0);
+    trunkGrad.addColorStop(0,'#2a1c10'); trunkGrad.addColorStop(0.5,'#4a3320'); trunkGrad.addColorStop(1,'#2a1c10');
+    c.fillStyle=trunkGrad; c.fillRect(-4,8,8,16);
+    // canopy cluster (3 puffs)
+    const puffs = [ {dx:-14,dy:-14,r:20}, {dx:14,dy:-14,r:20}, {dx:0,dy:-30,r:22} ];
+    for(const p of puffs){
+      const rg = c.createRadialGradient(p.dx-6,p.dy-8,2,p.dx,p.dy,p.r);
+      rg.addColorStop(0,'#3f7a45'); rg.addColorStop(1,'#204a2a');
+      c.fillStyle = rg;
+      c.beginPath(); c.arc(p.dx,p.dy,p.r,0,Math.PI*2); c.fill();
+    }
+    c.restore();
+  }
+
+  function drawResourceTree(c,x,y,t){
+    if(t.fallen){
+      c.save(); c.translate(x,y);
+      c.fillStyle='rgba(0,0,0,0.2)'; c.beginPath(); c.ellipse(0,10,16,6,0,0,Math.PI*2); c.fill();
+      const stumpGrad = c.createRadialGradient(-3,6,1,0,8,14);
+      stumpGrad.addColorStop(0,'#7a5836'); stumpGrad.addColorStop(1,'#4a3320');
+      c.fillStyle=stumpGrad;
+      c.beginPath(); c.ellipse(0,8,14,6,0,0,Math.PI*2); c.fill();
+      c.strokeStyle='rgba(0,0,0,0.25)'; c.lineWidth=1;
+      c.beginPath(); c.ellipse(0,8,8,3.4,0,0,Math.PI*2); c.stroke();
+      c.restore();
+      return;
+    }
+    c.save(); c.translate(x,y); c.scale(t.s,t.s);
+    if(t.chopFlash>0){ c.filter='brightness(1.9)'; }
+    // shadow
+    c.fillStyle='rgba(0,0,0,0.25)';
+    c.beginPath(); c.ellipse(0,22,22,7,0,0,Math.PI*2); c.fill();
+    // trunk
+    const trunkGrad = c.createLinearGradient(-5,0,5,0);
+    trunkGrad.addColorStop(0,'#2e1e10'); trunkGrad.addColorStop(0.5,'#5a4028'); trunkGrad.addColorStop(1,'#2e1e10');
+    c.fillStyle=trunkGrad; c.fillRect(-5,10,10,16);
+    // canopy cluster
+    const puffs = [ {dx:-15,dy:-15,r:21}, {dx:15,dy:-15,r:21}, {dx:0,dy:-32,r:23} ];
+    for(const p of puffs){
+      const rg = c.createRadialGradient(p.dx-6,p.dy-8,2,p.dx,p.dy,p.r);
+      rg.addColorStop(0,'#4a8a4f'); rg.addColorStop(1,'#255530');
+      c.fillStyle = rg;
+      c.beginPath(); c.arc(p.dx,p.dy,p.r,0,Math.PI*2); c.fill();
+    }
+    c.filter='none'; c.restore();
+
+    if(t.hp < t.maxHp){
+      const hpP = Math.max(0,t.hp/t.maxHp);
+      c.fillStyle='rgba(0,0,0,.5)'; c.fillRect(x-16,y-46*t.s,32,4);
+      c.fillStyle='#c9a876'; c.fillRect(x-16,y-46*t.s,32*hpP,4);
+    }
+  }
+
+  function drawCamp(c,x,y){
+    // ground shadow
+    c.save();
+    c.fillStyle='rgba(0,0,0,0.28)';
+    c.beginPath(); c.ellipse(x,y+20,44,12,0,0,Math.PI*2); c.fill();
+    c.restore();
+
+    if(campfireBuilt){
+      const glow = c.createRadialGradient(x,y+18,4,x,y+18,70);
+      glow.addColorStop(0,'rgba(255,150,50,0.28)'); glow.addColorStop(1,'rgba(255,150,50,0)');
+      c.fillStyle = glow;
+      c.beginPath(); c.arc(x,y+18,70,0,Math.PI*2); c.fill();
+      // gentle smoke curls
+      const t = performance.now()/1000;
+      c.save(); c.globalAlpha=0.35; c.strokeStyle='#cfcfcf'; c.lineWidth=3; c.lineCap='round';
+      for(let i=0;i<2;i++){
+        const ox = Math.sin(t*1.3+i*2)*4;
+        c.beginPath();
+        c.moveTo(x+(i?6:-6), y-6);
+        c.quadraticCurveTo(x+ox+(i?10:-10), y-24, x+ox*0.6+(i?6:-6), y-40);
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    c.save(); c.translate(x,y-30);
+    // back panel (shadow side)
+    const backGrad = c.createLinearGradient(0,-48,0,20);
+    backGrad.addColorStop(0,'#8a6a44'); backGrad.addColorStop(1,'#6a4e30');
+    c.fillStyle = backGrad;
+    c.beginPath(); c.moveTo(0,-48); c.lineTo(-34,20); c.lineTo(34,20); c.closePath(); c.fill();
+    // front-left lit panel
+    const frontGrad = c.createLinearGradient(-34,0,0,0);
+    frontGrad.addColorStop(0,'#e6c98e'); frontGrad.addColorStop(1,'#c9a876');
+    c.fillStyle = frontGrad;
+    c.beginPath(); c.moveTo(0,-48); c.lineTo(-34,20); c.lineTo(-8,20); c.lineTo(0,-8); c.closePath(); c.fill();
+    // door opening
+    c.fillStyle='#2a1c12';
+    c.beginPath(); c.moveTo(0,-8); c.lineTo(-8,20); c.lineTo(8,20); c.closePath(); c.fill();
+    // seam / rope ties
+    c.strokeStyle='rgba(0,0,0,0.3)'; c.lineWidth=1.5;
+    c.beginPath(); c.moveTo(0,-48); c.lineTo(0,-8); c.stroke();
+    c.strokeStyle='rgba(60,40,20,0.6)'; c.lineWidth=2;
+    c.beginPath(); c.moveTo(-18,-2); c.lineTo(18,-2); c.stroke();
+    // crossed sticks at peak + leaf accent
+    c.strokeStyle='#3a2814'; c.lineWidth=3; c.lineCap='round';
+    c.beginPath(); c.moveTo(-9,-46); c.lineTo(9,-58); c.stroke();
+    c.beginPath(); c.moveTo(9,-46); c.lineTo(-9,-58); c.stroke();
+    c.fillStyle='#3f8a45';
+    c.beginPath(); c.ellipse(6,-56,6,3,0.6,0,Math.PI*2); c.fill();
+    c.restore();
+  }
+
+  function drawEnemy(c,x,y,e){
+    c.save(); c.translate(x,y);
+    // shadow
+    c.fillStyle='rgba(0,0,0,0.28)';
+    c.beginPath(); c.ellipse(0,e.r*0.85,e.r*0.8,e.r*0.3,0,0,Math.PI*2); c.fill();
+
+    const hpP = Math.max(0,e.hp/e.maxHp);
+    if(e.hitFlash>0){
+      c.fillStyle='#ffffff';
+      c.beginPath(); c.arc(0,0,e.r,0,Math.PI*2); c.fill();
+    } else {
+      let c0='#9a5a52', c1='#5c2a26';
+      if(e.type==='big'){ c0='#7a4646'; c1='#421f1f'; }
+      else if(e.type==='fast'){ c0='#5aa25a'; c1='#28541f'; }
+      else if(e.type==='gold'){ c0='#f2c94a'; c1='#a8791a'; }
+      const bodyGrad = c.createRadialGradient(-e.r*0.3,-e.r*0.3,2,0,0,e.r*1.15);
+      bodyGrad.addColorStop(0, c0);
+      bodyGrad.addColorStop(1, c1);
+      c.fillStyle = bodyGrad;
+      c.beginPath(); c.arc(0,0,e.r,0,Math.PI*2); c.fill();
+      if(e.type==='gold'){
+        c.strokeStyle='rgba(255,240,180,0.9)'; c.lineWidth=2;
+        c.beginPath(); c.arc(0,0,e.r+3,0,Math.PI*2); c.stroke();
+      }
+    }
+    // horns
+    c.fillStyle='#d8d0c0';
+    c.beginPath(); c.moveTo(-e.r*0.55,-e.r*0.7); c.lineTo(-e.r*0.15,-e.r*0.85); c.lineTo(-e.r*0.45,-e.r*0.2); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(e.r*0.55,-e.r*0.7); c.lineTo(e.r*0.15,-e.r*0.85); c.lineTo(e.r*0.45,-e.r*0.2); c.closePath(); c.fill();
+    // eyes (angry)
+    c.fillStyle='#1a0e0e';
+    c.beginPath(); c.arc(-e.r*0.3,-e.r*0.15,e.r*0.18,0,Math.PI*2); c.fill();
+    c.beginPath(); c.arc(e.r*0.3,-e.r*0.15,e.r*0.18,0,Math.PI*2); c.fill();
+    c.strokeStyle='#1a0e0e'; c.lineWidth=e.r*0.09; c.lineCap='round';
+    c.beginPath(); c.moveTo(-e.r*0.5,-e.r*0.42); c.lineTo(-e.r*0.15,-e.r*0.3); c.stroke();
+    c.beginPath(); c.moveTo(e.r*0.5,-e.r*0.42); c.lineTo(e.r*0.15,-e.r*0.3); c.stroke();
+    // teeth
+    c.fillStyle='#f0ece0';
+    c.beginPath(); c.moveTo(-e.r*0.2,e.r*0.25); c.lineTo(-e.r*0.08,e.r*0.25); c.lineTo(-e.r*0.14,e.r*0.42); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(e.r*0.2,e.r*0.25); c.lineTo(e.r*0.08,e.r*0.25); c.lineTo(e.r*0.14,e.r*0.42); c.closePath(); c.fill();
+
+    // HP bar
+    c.fillStyle='rgba(0,0,0,.5)'; c.fillRect(-16,-e.r-12,32,4);
+    c.fillStyle='#e05555'; c.fillRect(-16,-e.r-12,32*hpP,4);
+    c.restore();
+  }
+
+  function drawPlayer(c,x,y){
+    c.save(); c.translate(x,y);
+    // ground shadow
+    c.fillStyle='rgba(0,0,0,0.28)';
+    c.beginPath(); c.ellipse(0,17,13,5,0,0,Math.PI*2); c.fill();
+
+    if(player.invuln>0 && Math.floor(player.invuln*20)%2===0){ c.globalAlpha=0.4; }
+
+    // body (rounded tunic)
+    const bodyGrad = c.createLinearGradient(-9,0,9,16);
+    bodyGrad.addColorStop(0,'#d68a54'); bodyGrad.addColorStop(1,'#a35f34');
+    c.fillStyle = bodyGrad;
+    roundRect(c,-9,0,18,16,6); c.fill();
+    c.strokeStyle='rgba(0,0,0,0.2)'; c.lineWidth=1; roundRect(c,-9,0,18,16,6); c.stroke();
+    // belt
+    c.fillStyle='#5c3a1e'; c.fillRect(-9,9,18,3);
+
+    // head
+    const headGrad = c.createRadialGradient(-3,-11,2,0,-8,12);
+    headGrad.addColorStop(0,'#f2c79a'); headGrad.addColorStop(1,'#e0a878');
+    c.fillStyle = headGrad;
+    c.beginPath(); c.arc(0,-8,11,0,Math.PI*2); c.fill();
+    // cheeks
+    c.fillStyle='rgba(230,120,110,0.45)';
+    c.beginPath(); c.arc(-6,-5,2.6,0,Math.PI*2); c.fill();
+    c.beginPath(); c.arc(6,-5,2.6,0,Math.PI*2); c.fill();
+    // eyes
+    c.fillStyle='#2a1c12';
+    c.beginPath(); c.arc(-3.6,-8,1.4,0,Math.PI*2); c.fill();
+    c.beginPath(); c.arc(3.6,-8,1.4,0,Math.PI*2); c.fill();
+    // hair / cap
+    c.fillStyle='#3a2a1e'; c.beginPath(); c.arc(0,-13,10,Math.PI,Math.PI*2); c.fill();
+
+    c.restore(); c.globalAlpha=1;
+  }
+
+  function drawWeapon(c,x,y,angle){
+    c.save(); c.translate(x,y); c.rotate(angle+Math.PI/4);
+    // subtle glow behind blade
+    c.fillStyle='rgba(255,255,255,0.15)';
+    c.beginPath(); c.ellipse(0,-2,7,18,0,0,Math.PI*2); c.fill();
+    // blade
+    const bladeGrad = c.createLinearGradient(-3,-14,3,-14);
+    bladeGrad.addColorStop(0,'#8a8a8a'); bladeGrad.addColorStop(0.45,'#f2f2f2'); bladeGrad.addColorStop(0.55,'#ffffff'); bladeGrad.addColorStop(1,'#9a9a9a');
+    c.fillStyle=bladeGrad; c.fillRect(-3,-14,6,22);
+    c.strokeStyle='rgba(0,0,0,0.25)'; c.lineWidth=0.6; c.strokeRect(-3,-14,6,22);
+    // guard
+    c.fillStyle='#d8b24a'; c.fillRect(-6,5,12,2.5);
+    // handle
+    c.fillStyle='#6a4a28'; c.fillRect(-3,7,6,7);
+    c.restore();
+  }
+
+  // ---------- Home hub screen ----------
+  const homeCanvas = document.getElementById('homeCanvas');
+  const homeCtx = homeCanvas.getContext('2d');
+  let homeW=0, homeH=0, homeDPR=1;
+  function resizeHomeCanvas(){
+    const wrap = document.getElementById('homeCanvasWrap');
+    homeDPR = Math.min(window.devicePixelRatio||1,2);
+    homeW = wrap.clientWidth; homeH = wrap.clientHeight;
+    homeCanvas.width = homeW*homeDPR; homeCanvas.height = homeH*homeDPR;
+    homeCanvas.style.width = homeW+'px'; homeCanvas.style.height = homeH+'px';
+    homeCtx.setTransform(homeDPR,0,0,homeDPR,0,0);
+  }
+  let homeAnimT = 0;
+  let homeRAF = null;
+  function drawHomeScene(){
+    homeCtx.clearRect(0,0,homeW,homeH);
+    const horizonY = homeH*0.58;
+
+    // sky
+    const sky = homeCtx.createLinearGradient(0,0,0,horizonY);
+    sky.addColorStop(0,'#6fb8ea'); sky.addColorStop(0.7,'#a9d9f0'); sky.addColorStop(1,'#d7ecf5');
+    homeCtx.fillStyle = sky; homeCtx.fillRect(0,0,homeW,horizonY+2);
+
+    // sun
+    const sunX = homeW*0.82, sunY = homeH*0.16;
+    const sunGlow = homeCtx.createRadialGradient(sunX,sunY,4,sunX,sunY,60);
+    sunGlow.addColorStop(0,'rgba(255,244,200,0.9)'); sunGlow.addColorStop(1,'rgba(255,244,200,0)');
+    homeCtx.fillStyle = sunGlow; homeCtx.beginPath(); homeCtx.arc(sunX,sunY,60,0,Math.PI*2); homeCtx.fill();
+    homeCtx.fillStyle='#fff6d8'; homeCtx.beginPath(); homeCtx.arc(sunX,sunY,20,0,Math.PI*2); homeCtx.fill();
+
+    // drifting clouds
+    function cloud(cx,cy,scale,alpha){
+      homeCtx.save(); homeCtx.globalAlpha=alpha; homeCtx.fillStyle='#ffffff';
+      homeCtx.translate(cx,cy); homeCtx.scale(scale,scale);
+      homeCtx.beginPath();
+      homeCtx.arc(-16,0,13,0,Math.PI*2); homeCtx.arc(0,-7,16,0,Math.PI*2);
+      homeCtx.arc(17,0,13,0,Math.PI*2); homeCtx.arc(0,6,15,0,Math.PI*2);
+      homeCtx.fill(); homeCtx.restore();
+    }
+    const drift = (homeAnimT*6)%(homeW+160)-80;
+    cloud(((drift+40)%(homeW+160))-80, homeH*0.14, 1.0, 0.9);
+    cloud(((drift+260)%(homeW+160))-80, homeH*0.24, 0.7, 0.8);
+    cloud(((drift+430)%(homeW+160))-80, homeH*0.1, 0.55, 0.75);
+
+    // distant tree line at horizon
+    homeCtx.save();
+    for(let i=-1;i<=Math.ceil(homeW/34)+1;i++){
+      const tx = i*34 + ((homeAnimT*2)%34);
+      const th = 18 + ((i*37)%13);
+      homeCtx.fillStyle = i%2===0 ? '#2f5c3a' : '#274f30';
+      homeCtx.beginPath(); homeCtx.arc(tx, horizonY-th*0.4, th, 0, Math.PI*2); homeCtx.fill();
+    }
+    homeCtx.restore();
+
+    // ground
+    const ground = homeCtx.createLinearGradient(0,horizonY,0,homeH);
+    ground.addColorStop(0,'#5a9a4e'); ground.addColorStop(1,'#3a7038');
+    homeCtx.fillStyle = ground; homeCtx.fillRect(0,horizonY,homeW,homeH-horizonY);
+
+    const cx = homeW/2, cy = homeH*0.62;
+    // clearing / dirt patch under tent
+    const gg = homeCtx.createRadialGradient(cx,cy+10,10,cx,cy+10,homeW*0.42);
+    gg.addColorStop(0,'rgba(120,95,60,0.55)'); gg.addColorStop(1,'rgba(120,95,60,0)');
+    homeCtx.fillStyle = gg;
+    homeCtx.beginPath(); homeCtx.arc(cx,cy+10,homeW*0.42,0,Math.PI*2); homeCtx.fill();
+
+    // near trees (foreground, using upgraded fluffy tree art)
+    const positions = [-0.34,-0.16,0.02,0.20,0.36];
+    positions.forEach((p,i)=>{
+      drawTree(homeCtx, cx+p*homeW, cy-30-((i%2)*6), 1.3+ (i%2)*0.25);
+    });
+
+    // tent
+    drawCamp(homeCtx, cx, cy+30);
+
+    // idle bob
+    const bob = Math.sin(homeAnimT*2)*3;
+    drawPlayer(homeCtx, cx, cy+bob);
+    const wAng = homeAnimT*1.6;
+    drawWeapon(homeCtx, cx+Math.cos(wAng)*30, cy+bob+Math.sin(wAng)*30, wAng);
+  }
+  function homeLoop(ts){
+    homeAnimT += 0.016;
+    drawHomeScene();
+    homeRAF = requestAnimationFrame(homeLoop);
+  }
+
+  function updateHomeUI(){
+    document.getElementById('goldCount').textContent = gold;
+    document.getElementById('gemCount').textContent = gems;
+    document.getElementById('stageLabel').textContent = 'Stage '+selectedStage;
+    document.getElementById('stagePrev').classList.toggle('disabled', selectedStage<=1);
+    document.getElementById('stageNext').classList.toggle('disabled', selectedStage>=highestStage);
+  }
+
+  document.getElementById('stagePrev').addEventListener('click', ()=>{
+    if(selectedStage>1){ selectedStage--; updateHomeUI(); }
+  });
+  document.getElementById('stageNext').addEventListener('click', ()=>{
+    if(selectedStage<highestStage){ selectedStage++; updateHomeUI(); }
+  });
+  document.getElementById('gearBtn').addEventListener('click', ()=>{ flashNav(); });
+  document.querySelectorAll('.navItem').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const which = el.getAttribute('data-nav');
+      if(which==='battle'){ enterBattle(); return; }
+      if(which==='upgrade'){ openUpgradeScreen(); return; }
+      document.querySelectorAll('.navItem').forEach(n=>n.classList.remove('active'));
+      el.classList.add('active');
+      flashNav(which.charAt(0).toUpperCase()+which.slice(1)+' — coming soon');
+      setTimeout(()=>{
+        document.querySelectorAll('.navItem').forEach(n=>n.classList.remove('active'));
+        document.querySelector('.navItem[data-nav="battle"]').classList.add('active');
+      }, 900);
+    });
+  });
+  function flashNav(msg){
+    if(!msg) return;
+    const banner = document.getElementById('resultBanner');
+    document.getElementById('resultTitle').textContent = msg;
+    document.getElementById('resultSub').textContent = '';
+    banner.classList.add('show');
+    setTimeout(()=>banner.classList.remove('show'), 1000);
+  }
+
+  // ---------- Upgrade shop screen (permanent camp upgrades) ----------
+  function openUpgradeScreen(){
+    document.getElementById('homeScreen').classList.add('hidden');
+    document.getElementById('upgradeScreen').classList.remove('hidden');
+    renderUpgradeScreen();
+  }
+  function closeUpgradeScreen(){
+    document.getElementById('upgradeScreen').classList.add('hidden');
+    document.getElementById('homeScreen').classList.remove('hidden');
+  }
+  document.getElementById('upgBackBtn').addEventListener('click', closeUpgradeScreen);
+
+  function upgCardHtml(opts){
+    // opts: {head, locked, body, footHtml}
+    return '<div class="upgCard'+(opts.locked?' locked':'')+'" data-key="'+opts.key+'">'
+      + '<div class="upgCardHead">'+opts.head+'</div>'
+      + '<div class="upgCardBody">'+opts.body+'</div>'
+      + '<div class="upgCardFoot">'+opts.footHtml+'</div>'
+      + '</div>';
+  }
+
+  function renderUpgradeScreen(){
+    document.getElementById('upgGoldCount').textContent = gold;
+    document.getElementById('upgGemCount').textContent = gems;
+
+    const meleeCost = metaMeleeCost(metaMeleeLevel);
+    const hpCost = metaHpCost(metaHpLevel);
+    const campfireCost = metaCampfireCost(metaCampfireHealLevel);
+
+    const cards = [
+      { key:'melee', locked:false,
+        head:'Level '+metaMeleeLevel,
+        body:'<div class="upgLabel">Melee ATK</div><div class="upgIcon">🗡️</div>'
+             +'<div class="upgValue"><span class="base">'+metaMeleeDmg(metaMeleeLevel)+'</span> +'+ (metaMeleeDmg(metaMeleeLevel+1)-metaMeleeDmg(metaMeleeLevel)) +'</div>',
+        footHtml:'<div class="upgCoin">🪙</div>'+meleeCost },
+      { key:'hp', locked:false,
+        head:'Level '+metaHpLevel,
+        body:'<div class="upgLabel">Max HP</div><div class="upgIcon">❤️</div>'
+             +'<div class="upgValue"><span class="base">'+metaHpVal(metaHpLevel)+'</span> +'+ (metaHpVal(metaHpLevel+1)-metaHpVal(metaHpLevel)) +'</div>',
+        footHtml:'<div class="upgCoin">🪙</div>'+hpCost },
+      { key:'ranged', locked:false,
+        head:'Savage',
+        body:'<div class="upgLabel">Ranged</div><div class="upgIcon">🏹</div>'
+             + (metaRangedUnlocked ? '<div class="upgValue">Unlocked</div>' : '<div class="upgUnlockLabel">Unlock</div>'),
+        footHtml: metaRangedUnlocked ? 'Unlocked' : '<div class="upgCoin">🪙</div>'+META_RANGED_COST },
+      { key:'pet', locked:false,
+        head:'Savage',
+        body:'<div class="upgLabel">Pet</div><div class="upgIcon">🐻</div>'
+             + (metaPetUnlocked ? '<div class="upgValue">Unlocked</div>' : '<div class="upgUnlockLabel">Unlock</div>'),
+        footHtml: metaPetUnlocked ? 'Unlocked' : '<div class="upgCoin">🪙</div>'+META_PET_COST },
+      { key:'campfire', locked:true,
+        head:'Savage',
+        body:'<div class="upgLabel">Campfire</div><div class="upgIcon">🔥</div>'
+             +'<div class="upgValue">Heal +'+(metaCampfireHealLevel*5)+'%</div>',
+        footHtml:'<div class="upgCoin">🪙</div>'+campfireCost },
+    ];
+
+    const grid = document.getElementById('upgGrid');
+    grid.innerHTML = cards.map(upgCardHtml).join('');
+
+    grid.querySelectorAll('.upgCard').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        const key = el.getAttribute('data-key');
+        buyUpgrade(key);
+      });
+    });
+  }
+
+  function buyUpgrade(key){
+    if(key==='melee'){
+      const cost = metaMeleeCost(metaMeleeLevel);
+      if(gold<cost){ flashNav('Not enough gold'); return; }
+      gold -= cost; metaMeleeLevel++; flashNav('Melee ATK Lv '+metaMeleeLevel+'!');
+    } else if(key==='hp'){
+      const cost = metaHpCost(metaHpLevel);
+      if(gold<cost){ flashNav('Not enough gold'); return; }
+      gold -= cost; metaHpLevel++; flashNav('Max HP Lv '+metaHpLevel+'!');
+    } else if(key==='ranged'){
+      if(metaRangedUnlocked) return;
+      if(gold<META_RANGED_COST){ flashNav('Not enough gold'); return; }
+      gold -= META_RANGED_COST; metaRangedUnlocked = true; flashNav('Ranged Unlocked!');
+    } else if(key==='pet'){
+      if(metaPetUnlocked) return;
+      if(gold<META_PET_COST){ flashNav('Not enough gold'); return; }
+      gold -= META_PET_COST; metaPetUnlocked = true; flashNav('Pet Unlocked!');
+    } else if(key==='campfire'){
+      const cost = metaCampfireCost(metaCampfireHealLevel);
+      if(gold<cost){ flashNav('Not enough gold'); return; }
+      gold -= cost; metaCampfireHealLevel++; flashNav('Campfire Lv '+metaCampfireHealLevel+'!');
+    }
+    renderUpgradeScreen();
+    updateHomeUI();
+    saveGame();
+  }
+
+  document.getElementById('battleBtn').addEventListener('click', enterBattle);
+
+  function showHome(resultTitle, resultSub){
+    if(homeRAF){ cancelAnimationFrame(homeRAF); }
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('homeScreen').classList.remove('hidden');
+    updateHomeUI();
+    resizeHomeCanvas();
+    homeAnimT = 0;
+    homeRAF = requestAnimationFrame(homeLoop);
+    const banner = document.getElementById('resultBanner');
+    if(resultTitle){
+      document.getElementById('resultTitle').textContent = resultTitle;
+      document.getElementById('resultSub').textContent = resultSub||'';
+      banner.classList.add('show');
+      setTimeout(()=>banner.classList.remove('show'), 2200);
+    } else {
+      banner.classList.remove('show');
+    }
+  }
+
+  function enterBattle(){
+    if(homeRAF){ cancelAnimationFrame(homeRAF); homeRAF=null; }
+    document.getElementById('homeScreen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    resize();
+    resetGame();
+    running = true; lastT=0;
+    requestAnimationFrame(loop);
+  }
+
+  function quitToMenu(){
+    running = false;
+    gameOver = true;
+    awaitingCardChoice = false;
+    document.getElementById('cardOverlay').classList.add('hidden');
+    showHome();
+  }
+  document.getElementById('homeBtn').addEventListener('click', quitToMenu);
+
+  function winGame(){
+    gameOver = true; running=false;
+    const bonusGold = Math.floor(carriedWood) + 20;
+    gold += bonusGold;
+    gems += 1;
+    if(selectedStage>=highestStage){ highestStage = selectedStage+1; }
+    showHome('Camp Secured! 🏆', '+'+bonusGold+' bonus Gold (plus kill gold), +1 Gem — Stage '+(selectedStage+1)+' unlocked!');
+    saveGame();
+  }
+  function loseGame(){
+    gameOver = true; running=false;
+    const bonusGold = Math.floor(carriedWood);
+    gold += bonusGold;
+    showHome('Camp Overrun', 'Reached Wave '+wave+' · '+kills+' slain · +'+bonusGold+' bonus Gold (plus kill gold)');
+    saveGame();
+  }
+
+  // ---------- Boot ----------
+  loadGame();
+  resize();
+  showHome();
+
+})();
+</script>
+</body>
+</html>
